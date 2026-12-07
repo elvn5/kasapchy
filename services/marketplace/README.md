@@ -63,7 +63,7 @@ GitHub Variable: `MARKET_DEPLOY_HOST`. Пароли БД/OTP находятся 
 
 Текущий bootstrap — staging, API слушает только `127.0.0.1:5700`; Mailpit — только
 `127.0.0.1:5701`. Он не отправляет реальные письма и не опубликован в интернете.
-Существующие nginx-конфигурации и чужие контейнеры не меняются.
+Сайты других проектов в общем edge-Caddy и чужие контейнеры не меняются.
 
 После выбора домена:
 1. DNS и HTTPS reverse proxy на `127.0.0.1:5700`; не публиковать БД/Mailpit наружу.
@@ -78,25 +78,38 @@ GitHub Variable: `MARKET_DEPLOY_HOST`. Пароли БД/OTP находятся 
 Для проверки через SSH: `ssh -L 18080:127.0.0.1:5700 -L 18025:127.0.0.1:5701 root@<server>`.
 До подключения SMTP не использовать этот сервер как публичный production.
 
-## Домены (12 ноября 2026)
+## Домены и edge-Caddy
 
 DNS `kasapchy.api.ermekten.com` и `test-kasapchy.api.ermekten.com` направлен на
-сервер. Установлен отдельный Nginx vhost из `deploy/nginx-bootstrap.conf`,
-сертификат Let's Encrypt покрывает оба имени. HTTP перенаправляется на HTTPS.
-Автопродление использует существующий certbot.timer и deploy-hook
-`deploy/renew-nginx.sh` для проверки/reload Nginx после обновления сертификата.
+сервер. С 7 декабря 2026 порты 80/443 на сервере держит один общий edge-Caddy
+(`/opt/edge`, docker compose, `network_mode: host`) для всех проектов; host-nginx и
+certbot с сервера удалены. Маршрутизация и TLS Касапчы — файл
+`/opt/edge/sites/kasapchy.caddy`, его точная копия в репозитории —
+`deploy/caddy/kasapchy.caddy`. Сертификаты Let's Encrypt для обоих имён Caddy
+выпускает и продлевает сам: certbot, webroot и reload-хуки не нужны. HTTP
+перенаправляется на HTTPS автоматически.
 
-Основной домен пока возвращает 503. На тестовом открыт только `/healthz` →
-`127.0.0.1:5700/healthz`; остальные маршруты возвращают 503. Это намеренное
-ограничение до подключения SMTP и настройки production, не неисправность DNS.
-Mailpit и база по-прежнему недоступны извне. Это ещё не два независимых окружения:
-есть один staging stack, production-домен зарезервирован maintenance-конфигурацией.
-Существующий `api.ermekten.com` обслуживает прежний сервис без изменений.
+Текущие маршруты:
+- `kasapchy.api.ermekten.com`: `/v1/*` → `127.0.0.1:5700` с rate limit 30 запросов
+  за 3 секунды на IP; `/v1/auth/(email|oidc|apple)/` → 404; публичные страницы
+  `/privacy`, `/content-rules`, `/delete-account` и её JS/CSS; тело запроса до 32 KB;
+  всё остальное (включая `/readyz`) → 404.
+- `test-kasapchy.api.ermekten.com`: только `/healthz`; остальное — 503 JSON
+  (`Staging authentication is not configured`).
 
-Nginx и certbot — конфигурация хоста, не часть Docker deploy workflow: перед
-установкой vhost нужен выпущенный сертификат, затем `nginx -t` и reload.
-Открывать `/v1` в production следует после выполнения списка настроек выше и
-настройки доверенного reverse proxy; сейчас SMTP доставляет письма в Mailpit.
+Mailpit и база недоступны извне. Это ещё не два независимых окружения: есть один
+stack, тестовый домен отдаёт только healthz. Существующий `api.ermekten.com`
+обслуживает прежний сервис.
+
+Конфигурация edge — часть хоста, не Docker deploy workflow: деплой её не трогает,
+активировать на каждом релизе нечего. Чтобы изменить маршруты:
+1. Поправить `deploy/caddy/kasapchy.caddy` в репозитории (заголовок-комментарий
+   оставить, тело — содержимое серверного файла).
+2. Перенести тело в `/opt/edge/sites/kasapchy.caddy` на сервере.
+3. Выполнить `/opt/edge/reload.sh` — валидация и reload без разрыва соединений;
+   при ошибке валидации текущая конфигурация продолжает работать.
+Сниппеты `log`, `rp` и порядок `rate_limit` (плагин `caddy-ratelimit`) объявлены в
+`/opt/edge/Caddyfile`. Сайты других проектов в `/opt/edge/sites/` не трогать.
 
 ## Резервное копирование и контроль
 

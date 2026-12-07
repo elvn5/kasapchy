@@ -186,3 +186,12 @@ https://kasapchy.api.ermekten.com/privacy отвечает HTTP 200 без вх�
   AAB/графики, список минимум 12 тестировщиков. Общая команда публиковать не подменяет
   отдельное принятие юридических условий. Публичный выпуск недоступен до closed test
   (12 opted-in непрерывно 14 дней) и одобрения production access Google.
+
+7 декабря 2026, перевод сервера на edge-Caddy:
+- Host-nginx и certbot удалены с сервера; публичный API, страницы и TLS обслуживает
+  общий edge-Caddy (`/opt/edge/sites/kasapchy.caddy`, копия в
+  `services/marketplace/deploy/caddy/kasapchy.caddy`). Маршруты те же: /v1 с rate limit,
+  legacy OTP/OIDC/Apple → 404, тестовый домен — только /healthz.
+- Receiver больше ничего не активирует после readiness: `activate-public-api.sh`,
+  `nginx-public.conf` и флаг `/opt/kasapchy/enable-public-api` не используются.
+  Мониторинг проверяет срок сертификатов, которые отдаёт Caddy.

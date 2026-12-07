@@ -59,7 +59,7 @@ Settings → Environments → создать **`staging`** и **`production`**.
    копируются туда при каждом деплое. Для фронтендов важно, чтобы
    `NUXT_PUBLIC_API_BASE_URL` указывал на **публичный** адрес API (gateway).
 
-Портами наружу (на `127.0.0.1`, за nginx) проброшены: API/gateway `3001`,
+Портами наружу (на `127.0.0.1`, за общим edge-Caddy) проброшены: API/gateway `3001`,
 admin `3000`, client `3002`. Сервисы `auth`, `users`, `bot` и Postgres
 доступны только внутри docker-сети.
 
@@ -127,16 +127,15 @@ vs `app-staging_postgres_data`), сети и контейнеры — БД не 
 1. **DNS** — A-записи на IP сервера:
    `test`, `test.admin`, `test.api` → <IP>.
 
-2. **nginx** — скопируйте `deploy/nginx/staging.example.conf` в
-   `/etc/nginx/conf.d/app-staging.conf`, замените `example.com` на свой домен,
-   затем `nginx -t && systemctl reload nginx`.
+2. **Маршрутизация и TLS — общий edge-Caddy** (`/opt/edge`, один на сервер для
+   всех проектов, держит 80/443). Скопируйте `deploy/caddy/staging.example.caddy` в
+   `/opt/edge/sites/app-staging.caddy`, замените `example.com` на свой домен,
+   затем `/opt/edge/reload.sh` (валидация + reload без разрыва соединений).
+   Сертификаты Let's Encrypt Caddy выпускает и продлевает сам — certbot, webroot и
+   reload-хуки не нужны. Менять маршруты — так же: правка файла в `sites/` и
+   `/opt/edge/reload.sh`. Сайты других проектов в `sites/` не трогать.
 
-3. **TLS** — Let's Encrypt для staging-доменов:
-   ```bash
-   certbot --nginx -d test.example.com -d test.admin.example.com -d test.api.example.com
-   ```
-
-4. **GitHub Environments** (Settings → Environments):
+3. **GitHub Environments** (Settings → Environments):
    - **production**: variable `NUXT_PUBLIC_API_BASE_URL=https://api.example.com`,
      secret `CORS_ORIGINS=https://example.com,https://admin.example.com`,
      плюс все app-секреты (JWT_SECRET, ADMIN_PASSWORD, BOT_TOKEN, POSTGRES_PASSWORD, …).
@@ -153,7 +152,6 @@ vs `app-staging_postgres_data`), сети и контейнеры — БД не 
      пересборки образа нельзя.
 
 ### Порядок первого запуска staging
-DNS → nginx (http) → push в `main` (соберёт и задеплоит staging-стек,
-каталог создастся автоматически) → certbot (после того как домены отвечают
-по http) → при необходимости повторный push, чтобы образы пересобрались с
-https-доменом API.
+DNS → сайт в `/opt/edge/sites/` + `/opt/edge/reload.sh` (Caddy сам выпустит
+сертификаты, как только DNS указывает на сервер) → push в `main` (соберёт и
+задеплоит staging-стек, каталог создастся автоматически).

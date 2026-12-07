@@ -1,0 +1,34 @@
+# Пример сайта для STAGING (test.*) на общем edge-Caddy сервера. Замените example.com на свой домен.
+# Ставится на сервер: /opt/edge/sites/app-staging.caddy (сниппеты `rp`, `log` — в /opt/edge/Caddyfile).
+# Порты соответствуют staging compose-проекту (app-staging):
+#   client 4002, admin 4000, api (gateway) 4001 — все на 127.0.0.1.
+# Для production — тот же файл с доменами без test. и портами 3002/3000/3001.
+# После правки: /opt/edge/reload.sh (валидация + reload без разрыва соединений).
+# TLS: сертификаты Let's Encrypt Caddy выпускает и продлевает сам, certbot не нужен.
+# X-Forwarded-For/Proto/Host и WebSocket Caddy обрабатывает сам.
+
+# --- CLIENT: test.example.com -> 127.0.0.1:4002 ---
+test.example.com {
+	import log
+	import rp 127.0.0.1:4002
+}
+
+# --- ADMIN: test.admin.example.com -> 127.0.0.1:4000 ---
+test.admin.example.com {
+	import log
+	import rp 127.0.0.1:4000
+}
+
+# --- API (gateway): test.api.example.com -> 127.0.0.1:4001 ---
+test.api.example.com {
+	import log
+	request_body {
+		max_size 25MB
+	}
+	reverse_proxy 127.0.0.1:4001 {
+		header_up X-Real-IP {remote_host}
+		transport http {
+			response_header_timeout 300s
+		}
+	}
+}

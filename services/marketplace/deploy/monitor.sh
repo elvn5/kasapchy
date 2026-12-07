@@ -14,7 +14,11 @@ if [[ ! -f "$base/backups/last-success" ]] || \
    [[ $(( $(date +%s) - $(stat -c %Y "$base/backups/last-success" 2>/dev/null || echo 0) )) -gt 129600 ]]; then
   failures+=(backup-older-than-36-hours)
 fi
-openssl x509 -checkend 1209600 -noout -in /etc/letsencrypt/live/kasapchy.api.ermekten.com/fullchain.pem >/dev/null || failures+=(certificate-expiry)
+# TLS is terminated by the shared edge Caddy (/opt/edge); check the certificate it serves.
+for host in kasapchy.api.ermekten.com test-kasapchy.api.ermekten.com; do
+  served=$(openssl s_client -connect 127.0.0.1:443 -servername "$host" </dev/null 2>/dev/null || true)
+  openssl x509 -checkend 1209600 -noout >/dev/null 2>&1 <<<"$served" || failures+=("certificate-expiry:$host")
+done
 status=healthy
 if [[ ${#failures[@]} -gt 0 ]]; then status="unhealthy: ${failures[*]}"; fi
 previous=$(cat "$state_dir/monitor.status" 2>/dev/null || true)

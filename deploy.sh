@@ -6,7 +6,7 @@
 # Изоляция окружений на одном сервере:
 #   COMPOSE_PROJECT_NAME — имя compose-проекта (app | app-staging).
 #     Разные проекты => отдельные контейнеры, тома БД и сети.
-#   API_PORT / ADMIN_PORT / CLIENT_PORT — порты на 127.0.0.1 (за host-nginx).
+#   API_PORT / ADMIN_PORT / CLIENT_PORT — порты на 127.0.0.1 (за общим edge-Caddy).
 # Для приватных образов GHCR: GHCR_USER, GHCR_TOKEN.
 set -euo pipefail
 cd "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

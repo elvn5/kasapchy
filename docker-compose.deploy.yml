@@ -3,7 +3,7 @@
 #   IMAGE_PREFIX=ghcr.io/<owner>/<repo> IMAGE_TAG=<staging|версия> ./deploy.sh
 #
 # Секреты приложений берутся из файла .env рядом с этим compose на сервере.
-# Наружу (на 127.0.0.1, за nginx) публикуются только gateway, admin и client.
+# Наружу (на 127.0.0.1, за edge-Caddy) публикуются только gateway, admin и client.
 
 x-go-service: &go-service
   restart: unless-stopped

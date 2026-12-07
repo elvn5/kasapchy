@@ -11,7 +11,8 @@
 - Копии и SHA-256 в `/opt/kasapchy/backups`, права каталога 0700 / файлов 0600,
   срок хранения 14 дней. Новые файлы публикуются атомарно после успешного dump.
 - `kasapchy-monitor.timer`: каждые 5 минут проверяет readyz/PostgreSQL, HTTPS health,
-  заполнение диска (<85%), возраст последней копии (<=36 часов), TLS (>14 дней).
+  заполнение диска (<85%), возраст последней копии (<=36 часов), срок TLS-сертификатов, которые
+  отдаёт edge-Caddy для обоих доменов (>14 дней; Caddy продлевает их сам за ~30 дней).
   Статус в `/var/lib/kasapchy/monitor.status`, время в `monitor.checked-at`.
   При проблеме service завершается ненулевым кодом, изменение записывается в journal.
   Это локальный мониторинг: внешняя проверка отказа всего сервера и уведомления
@@ -19,7 +20,8 @@
 - `/healthz` — жив процесс; `/readyz` — PostgreSQL отвечает за 2 секунды.
   readyz доступен только локально. Публично открыт только staging healthz.
 - `MARKET_TRUSTED_PROXIES=172.22.0.1`: точный bridge gateway текущего Compose network.
-  Nginx перезаписывает X-Forwarded-For адресом клиента, не дополняет входящий заголовок.
+  Edge-Caddy (без `trusted_proxies`) не доверяет входящему X-Forwarded-For и выставляет
+  его адресом клиента, плюс передаёт X-Real-IP; клиент не может подделать свой IP.
   При пересоздании Docker network проверить gateway и обновить значение. Доверять
   всем адресам, 0.0.0.0/0 или всем private ranges нельзя.
 
@@ -59,7 +61,8 @@ journalctl -u kasapchy-backup.service --since '1 day ago'
 защитой от потери всего сервера. Резервные копии могут содержать удалённые аккаунты
 до окончания retention; это должно быть отражено в публичной privacy policy.
 
-Перед восстановлением production: закрыть запись/вход в Nginx, сохранить текущую
+Перед восстановлением production: закрыть запись/вход в edge-Caddy (`/opt/edge/sites/kasapchy.caddy`,
+например `respond 503` для `/v1/*`, затем `/opt/edge/reload.sh`), сохранить текущую
 копию, восстановить в НОВУЮ БД, сверить таблицы/строки/заказы и миграции, затем
 переключить API. Не выполнять pg_restore --clean в рабочей базе. Перед открытием
 сервиса обработать удаления аккаунтов, произошедшие после выбранного snapshot.
@@ -86,7 +89,11 @@ scp systemd/kasapchy-* root@SERVER:/etc/systemd/system/
 ssh root@SERVER 'systemctl daemon-reload && systemctl enable --now kasapchy-backup.timer kasapchy-monitor.timer'
 ```
 
-Не заменять существующие сервисы других проектов или их Nginx-конфигурации.
+Не заменять существующие сервисы других проектов или их сайты в `/opt/edge/sites/`.
+
+Маршрутизация и TLS — общий edge-Caddy, не часть деплоя: копия сайта в
+`deploy/caddy/kasapchy.caddy`, правка на сервере в `/opt/edge/sites/kasapchy.caddy`, применение
+`/opt/edge/reload.sh`. Сертификаты Caddy выпускает и продлевает сам; certbot на сервере нет.
 
 ## Жалобы и модерация объявлений
 

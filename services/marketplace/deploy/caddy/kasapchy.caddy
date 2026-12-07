@@ -1,0 +1,56 @@
+# Kasapchy public API on the shared edge Caddy (TLS + routing for every project on the host).
+# Server path: /opt/edge/sites/kasapchy.caddy — this file is its exact copy.
+# Apply after editing on the server: /opt/edge/reload.sh (validates, then reloads without downtime).
+# Certificates for both names are issued and renewed by Caddy automatically: no certbot, no webroot, no hooks.
+# Snippets `log` and `rp` and the `rate_limit` order are defined in /opt/edge/Caddyfile.
+# Upstream: API on 127.0.0.1:5700. Readiness, PostgreSQL and Mailpit stay private.
+
+kasapchy.api.ermekten.com {
+	import log
+	request_body {
+		max_size 32KB
+	}
+	@auth path_regexp ^/v1/auth/(email|oidc|apple)/
+	@pages path_regexp ^/(privacy|content-rules|delete-account|account-deletion\.css|account-deletion\.js)$
+	route {
+		respond @auth 404
+		handle /v1/* {
+			rate_limit {
+				zone kasapchy_api {
+					key {remote_host}
+					events 30
+					window 3s
+				}
+			}
+			reverse_proxy 127.0.0.1:5700 {
+				header_up X-Real-IP {remote_host}
+				transport http {
+					dial_timeout 3s
+					response_header_timeout 30s
+				}
+			}
+		}
+		handle @pages {
+			import rp 127.0.0.1:5700
+		}
+		respond 404
+	}
+}
+
+test-kasapchy.api.ermekten.com {
+	import log
+	header >Cache-Control no-store
+	handle /healthz {
+		reverse_proxy 127.0.0.1:5700 {
+			header_up X-Real-IP {remote_host}
+			transport http {
+				dial_timeout 3s
+				response_header_timeout 5s
+			}
+		}
+	}
+	handle {
+		header Content-Type application/json
+		respond `{"error":"Staging authentication is not configured"}` 503
+	}
+}

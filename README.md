@@ -159,7 +159,7 @@ packages/
   theme/             общая тема Tailwind / Nuxt UI
 deploy/
   postgres/          init-скрипт: база на каждый сервис
-  nginx/             пример reverse proxy
+  caddy/             пример сайта для общего edge-Caddy (reverse proxy + TLS)
 .github/workflows/   ci.yml (проверки), deploy.yml (сборка образов и деплой)
 ```
 

@@ -40,7 +40,8 @@ Developer portal не загрузил форму входа в текущем C
 - Return URL: `https://kasapchy.api.ermekten.com/v1/auth/apple/callback`.
 - Для отдельного staging Service ID: `kg.kasapchy.mobile.web.staging`, domain
   `test-kasapchy.api.ermekten.com`, соответствующий `/v1/auth/apple/callback`.
-  Сейчас callback закрыт Nginx до готовности сервиса.
+  Сейчас callback закрыт в edge-Caddy (`/v1/auth/(email|oidc|apple)/` → 404,
+  `services/marketplace/deploy/caddy/kasapchy.caddy`) до готовности сервиса.
 
 Apple требует связать web Services ID с подходящим primary App ID. Нельзя считать
 создание только Services ID достаточным. Текущая реализация проверяет подписанный
